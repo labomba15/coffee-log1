@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>豆ログ Pro</title>
+    
+    <!-- Android PWA 設定 -->
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#292524">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&display=swap');
+        body { 
+            font-family: 'Noto Sans JP', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            background-color: #f5f5f4;
+        }
+        .recording-pulse {
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(234, 88, 12, 0.7); }
+            70% { transform: scale(1.05); box-shadow: 0 0 0 20px rgba(234, 88, 12, 0); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(234, 88, 12, 0); }
+        }
+        .scroll-container { -webkit-overflow-scrolling: touch; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col overflow-hidden">
+
+    <!-- ヘッダー -->
+    <header class="bg-stone-800 text-white pt-10 pb-4 px-4 shadow-lg sticky top-0 z-50">
+        <div class="max-w-md mx-auto flex justify-between items-center">
+            <h1 class="text-xl font-bold flex items-center gap-2">
+                <i data-lucide="coffee" class="text-orange-400"></i>
+                <span>豆販売ログ</span>
+            </h1>
+            <nav class="flex bg-stone-700 rounded-xl p-1">
+                <button id="nav-log" class="px-4 py-1.5 text-sm font-bold rounded-lg bg-orange-600 text-white transition-all">ログ</button>
+                <button id="nav-settings" class="px-4 py-1.5 text-sm font-bold rounded-lg text-stone-300 transition-all ml-1">設定</button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <div class="flex-1 overflow-y-auto scroll-container">
+        
+        <!-- ログ画面 -->
+        <main id="view-log" class="max-w-md mx-auto p-4 space-y-6">
+            <div class="bg-white rounded-3xl shadow-sm border border-stone-200 p-8 text-center space-y-6">
+                <div id="status-display" class="text-orange-600 font-bold min-h-[1.5rem]">準備中...</div>
+                <div class="relative flex justify-center">
+                    <button id="mic-btn" class="w-28 h-28 rounded-full bg-orange-600 text-white flex items-center justify-center shadow-2xl active:scale-95 transition-transform disabled:opacity-50" disabled>
+                        <i id="mic-icon" data-lucide="mic" class="w-12 h-12"></i>
+                    </button>
+                </div>
+                <p class="text-stone-400 text-xs italic">「田中さん ブラジル100gとケニア200g」</p>
+                <div id="transcript-preview" class="p-4 bg-stone-50 rounded-2xl text-sm text-stone-600 italic hidden border border-stone-100 text-left leading-relaxed">「...」</div>
+            </div>
+
+            <div class="space-y-3">
+                <div class="flex justify-between items-center px-2">
+                    <h2 class="font-bold flex items-center gap-2 text-stone-600">
+                        <i data-lucide="history" class="w-4 h-4"></i> 最近の注文
+                    </h2>
+                    <div class="flex gap-3">
+                        <button id="export-csv-btn" class="text-xs font-bold text-stone-400 flex items-center gap-1 hover:text-orange-600"><i data-lucide="download" class="w-3 h-3"></i> CSV</button>
+                        <button id="clear-all-btn" class="text-xs font-bold text-stone-400 flex items-center gap-1 hover:text-red-500"><i data-lucide="trash-2" class="w-3 h-3"></i> 消去</button>
+                    </div>
+                </div>
+                <div id="sales-list" class="space-y-3 pb-24 text-left">
+                    <div class="text-center py-10 text-stone-400">読み込み中...</div>
+                </div>
+            </div>
+        </main>
+
+        <!-- 設定画面 -->
+        <main id="view-settings" class="max-w-md mx-auto p-4 space-y-6 hidden">
+            <div class="bg-white rounded-3xl shadow-sm border border-stone-200 p-6 space-y-4 text-center">
+                <div class="flex justify-between items-center">
+                    <h2 class="font-bold text-lg flex items-center gap-2">
+                        <i data-lucide="plus-circle" class="text-orange-600"></i> 豆を登録
+                    </h2>
+                    <button id="settings-mic-btn" class="w-12 h-12 rounded-full bg-stone-100 text-stone-600 flex items-center justify-center active:bg-orange-100 transition-colors">
+                        <i data-lucide="mic" class="w-6 h-6"></i>
+                    </button>
+                </div>
+                <div class="space-y-3">
+                    <input type="text" id="new-bean-name" placeholder="豆の名前（例：ブラジル）" class="w-full border-0 bg-stone-50 p-4 rounded-2xl text-base outline-none ring-1 ring-stone-200 focus:ring-2 focus:ring-orange-500 text-left">
+                    <input type="number" id="new-bean-price" placeholder="100g単価（円）" class="w-full border-0 bg-stone-50 p-4 rounded-2xl text-base outline-none ring-1 ring-stone-200 focus:ring-2 focus:ring-orange-500 text-left">
+                    <button id="add-preset-btn" class="w-full bg-stone-800 text-white py-4 rounded-2xl font-bold shadow-lg">登録する</button>
+                </div>
+            </div>
+            <div class="space-y-3">
+                <h2 class="font-bold px-2 text-stone-600">登録済みの豆メニュー</h2>
+                <div id="preset-list" class="space-y-2 pb-24 text-left"></div>
+            </div>
+        </main>
+    </div>
+
+    <!-- モーダルレイヤー -->
+    <div id="modal-container" class="fixed inset-0 bg-black/50 z-[200] flex items-center justify-center hidden p-6 backdrop-blur-sm">
+        
+        <!-- 消去確認 -->
+        <div id="confirm-modal" class="bg-white w-full max-w-xs rounded-3xl p-6 shadow-2xl space-y-4 hidden">
+            <h3 class="font-bold text-lg text-stone-800 text-center">実行の確認</h3>
+            <p id="confirm-message" class="text-sm text-stone-500 text-center leading-relaxed"></p>
+            <div class="flex gap-3 pt-2">
+                <button id="confirm-cancel-btn" class="flex-1 py-3 rounded-xl bg-stone-100 font-bold text-stone-600">戻る</button>
+                <button id="confirm-ok-btn" class="flex-1 py-3 rounded-xl bg-red-600 font-bold text-white">消去する</button>
+            </div>
+        </div>
+
+        <!-- 履歴修正 -->
+        <div id="edit-sale-modal" class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-4 hidden text-left">
+            <h3 class="font-bold text-lg text-stone-800 flex items-center gap-2">
+                <i data-lucide="edit-3" class="w-5 h-5 text-orange-600"></i> 注文を修正
+            </h3>
+            <div class="space-y-3">
+                <div>
+                    <label class="text-[10px] font-bold text-stone-400 uppercase ml-1">お名前</label>
+                    <input type="text" id="edit-customer" class="w-full bg-stone-100 p-3 rounded-xl outline-none focus:ring-2 focus:ring-orange-500 text-left">
+                </div>
+                <div>
+                    <label class="text-[10px] font-bold text-stone-400 uppercase ml-1">注文内訳</label>
+                    <textarea id="edit-bean-list" class="w-full bg-stone-100 p-3 rounded-xl outline-none h-24 text-sm leading-relaxed focus:ring-2 focus:ring-orange-500 text-left"></textarea>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="text-[10px] font-bold text-stone-400 uppercase ml-1">合計重量(g)</label>
+                        <input type="number" id="edit-total-weight" class="w-full bg-stone-100 p-3 rounded-xl outline-none focus:ring-2 focus:ring-orange-500 text-left">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-stone-400 uppercase ml-1">合計金額(¥)</label>
+                        <input type="number" id="edit-total-price" class="w-full bg-stone-100 p-3 rounded-xl outline-none focus:ring-2 focus:ring-orange-500 text-left">
+                    </div>
+                </div>
+            </div>
+            <div class="flex gap-3 pt-2">
+                <button id="edit-sale-cancel-btn" class="flex-1 py-3 rounded-xl bg-stone-100 font-bold">戻る</button>
+                <button id="edit-sale-save-btn" class="flex-1 py-3 rounded-xl bg-orange-600 text-white font-bold">保存</button>
+            </div>
+        </div>
+
+        <!-- プリセット修正 -->
+        <div id="edit-preset-modal" class="bg-white w-full max-w-xs rounded-3xl p-6 shadow-2xl space-y-4 hidden text-left">
+            <h3 class="font-bold text-lg text-stone-800 flex items-center gap-2">
+                <i data-lucide="settings-2" class="w-5 h-5 text-orange-600"></i> 設定修正
+            </h3>
+            <div class="space-y-3">
+                <div>
+                    <label class="text-[10px] font-bold text-stone-400 ml-1">豆の名前</label>
+                    <input type="text" id="edit-preset-name" class="w-full bg-stone-100 p-3 rounded-xl outline-none focus:ring-2 focus:ring-orange-500 text-left">
+                </div>
+                <div>
+                    <label class="text-[10px] font-bold text-stone-400 ml-1">100g単価(円)</label>
+                    <input type="number" id="edit-preset-price" class="w-full bg-stone-100 p-3 rounded-xl outline-none focus:ring-2 focus:ring-orange-500 text-left">
+                </div>
+            </div>
+            <div class="flex gap-3 pt-2">
+                <button id="edit-preset-cancel-btn" class="flex-1 py-3 rounded-xl bg-stone-100 font-bold">戻る</button>
+                <button id="edit-preset-save-btn" class="flex-1 py-3 rounded-xl bg-orange-600 text-white font-bold">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 通知 -->
+    <div id="toast" class="fixed bottom-10 left-1/2 -translate-x-1/2 bg-stone-800 text-white px-6 py-3 rounded-full shadow-2xl hidden z-[300] text-sm font-bold"></div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, doc, deleteDoc, updateDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // 設定取得
+        const apiKey = ""; 
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'coffee-sales-app';
+        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+
+        // UI要素
+        const UI = {
+            mic: document.getElementById('mic-btn'),
+            status: document.getElementById('status-display'),
+            preview: document.getElementById('transcript-preview'),
+            salesList: document.getElementById('sales-list'),
+            presetList: document.getElementById('preset-list'),
+            toast: document.getElementById('toast'),
+            navLog: document.getElementById('nav-log'),
+            navSet: document.getElementById('nav-settings'),
+            viewLog: document.getElementById('view-log'),
+            viewSet: document.getElementById('view-settings'),
+            modal: document.getElementById('modal-container'),
+            conf: document.getElementById('confirm-modal'),
+            eSale: document.getElementById('edit-sale-modal'),
+            ePre: document.getElementById('edit-preset-modal'),
+            eCsv: document.getElementById('export-csv-btn'),
+            clr: document.getElementById('clear-all-btn'),
+            setMic: document.getElementById('settings-mic-btn'),
+            addPre: document.getElementById('add-preset-btn')
+        };
+
+        lucide.createIcons();
+
+        let user = null, presets = [], sales = [], currentMicMode = 'sale', pendingAction = null, editingId = null;
+        let db, auth;
+
+        // Firebase
+        if (!firebaseConfig.apiKey) {
+            UI.status.innerText = "Firebase設定がありません";
+        } else {
+            const app = initializeApp(firebaseConfig);
+            auth = getAuth(app);
+            db = getFirestore(app);
+
+            onAuthStateChanged(auth, u => {
+                user = u;
+                if (u) {
+                    UI.mic.disabled = false;
+                    UI.status.innerText = "準備完了";
+                    load();
+                } else {
+                    UI.status.innerText = "認証中...";
+                }
+            });
+
+            (async () => {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) await signInWithCustomToken(auth, __initial_auth_token);
+                else await signInAnonymously(auth);
+            })();
+        }
+
+        // データ読み込み
+        function load() {
+            onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', 'presets'), s => {
+                presets = s.docs.map(d => ({id: d.id, ...d.data()}));
+                renderPresets();
+            });
+            onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', 'sales'), s => {
+                sales = s.docs.map(d => ({id: d.id, ...d.data()}));
+                sales.sort((a,b) => (b.timestamp?.toMillis() || 0) - (a.timestamp?.toMillis() || 0));
+                renderSales();
+            });
+        }
+
+        function renderSales() {
+            UI.salesList.innerHTML = sales.map(s => {
+                const dt = s.timestamp ? new Date(s.timestamp.toMillis()).toLocaleString('ja-JP', {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}) : '...';
+                const rows = s.bean_list.split(', ').map(l => `<div class="flex items-center gap-3 py-1.5 border-b border-stone-100 last:border-0"><span class="w-2 h-2 rounded-full bg-orange-400 shrink-0"></span><span class="flex-1 text-sm text-stone-700 font-medium">${l}</span></div>`).join('');
+                return `
+                    <div class="bg-white p-6 rounded-3xl border border-stone-200 shadow-sm space-y-4 relative">
+                        <div class="absolute top-5 right-5 flex gap-2">
+                            <button onclick="window.reqEditSale('${s.id}')" class="text-stone-300 active:text-orange-500 p-1"><i data-lucide="edit-3" class="w-5 h-5"></i></button>
+                            <button onclick="window.reqDelSale('${s.id}')" class="text-stone-300 active:text-red-500 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+                        </div>
+                        <div class="flex justify-between items-start pr-12 text-left">
+                            <div><div class="font-bold text-lg text-stone-800">${s.customer}</div><div class="text-[10px] text-stone-400 font-bold uppercase">${dt}</div></div>
+                            <div class="text-right"><div class="text-[10px] text-stone-400 font-bold">${s.total_weight}g</div><div class="text-xl font-black text-orange-600">¥${(s.total_price||0).toLocaleString()}</div></div>
+                        </div>
+                        <div class="bg-stone-50 p-3 rounded-2xl border border-stone-100 space-y-1">${rows}</div>
+                    </div>`;
+            }).join('') || '<div class="text-center py-10 text-stone-400">注文履歴はありません</div>';
+            lucide.createIcons();
+        }
+
+        function renderPresets() {
+            UI.presetList.innerHTML = presets.map(p => `
+                <div class="bg-white p-5 rounded-2xl border border-stone-200 flex justify-between items-center text-left">
+                    <div><div class="font-bold text-stone-800">${p.name}</div><div class="text-xs text-stone-400">¥${p.pricePer100g} / 100g</div></div>
+                    <div class="flex gap-1">
+                        <button onclick="window.reqEditPreset('${p.id}')" class="p-2 text-stone-300 active:text-orange-500"><i data-lucide="edit-3" class="w-5 h-5"></i></button>
+                        <button onclick="window.reqDelPreset('${p.id}', '${p.name}')" class="p-2 text-stone-300 active:text-red-500"><i data-lucide="trash-2" class="w-5 h-5"></i></button>
+                    </div>
+                </div>`).join('') || '<div class="text-center py-6 text-stone-400 text-sm">豆を登録してください</div>';
+            lucide.createIcons();
+        }
+
+        // 音声認識
+        const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (Speech) {
+            const rec = new Speech(); rec.lang = 'ja-JP';
+            rec.onstart = () => { UI.mic.classList.add('recording-pulse'); UI.status.innerText = "聞き取り中..."; UI.preview.classList.remove('hidden'); UI.preview.innerText = "お話しください"; };
+            rec.onresult = async e => { const t = e.results[0][0].transcript; UI.preview.innerText = `「${t}」`; UI.status.innerText = "解析中..."; if(currentMicMode==='sale') await procSale(t); else await procPre(t); };
+            rec.onend = () => UI.mic.classList.remove('recording-pulse');
+            UI.mic.onclick = () => { currentMicMode='sale'; rec.start(); };
+            UI.setMic.onclick = () => { currentMicMode='preset'; rec.start(); };
+        }
+
+        async function procSale(t) {
+            try {
+                const sys = `注文抽出。候補豆: [${presets.map(p=>p.name).join(', ')}] JSON: {"customer":"名","items":[{"bean":"豆名","weight_g":数値,"manual_price":数値|null}]}`;
+                const data = await callAI(t, sys);
+                let tw=0, tp=0;
+                const lines = data.items.map(it => {
+                    const p = presets.find(x => x.name.includes(it.bean)||it.bean.includes(x.name));
+                    let pr = it.manual_price || (p ? Math.round(p.pricePer100g/100*it.weight_g) : 0);
+                    tw += (it.weight_g||0); tp += (pr||0);
+                    return `${it.bean}(${it.weight_g}g/¥${pr})`;
+                });
+                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'sales'), { customer:data.customer||"匿名", bean_list:lines.join(', '), total_weight:tw, total_price:tp, timestamp:serverTimestamp(), userId:user.uid });
+                UI.status.innerText = "保存しました"; setTimeout(()=>UI.preview.classList.add('hidden'), 2000);
+            } catch(e) { UI.status.innerText = "解析失敗"; }
+        }
+
+        async function procPre(t) {
+            try {
+                const data = await callAI(t, `豆名と100g単価抽出。JSON: {"name":"名","price":数値}`);
+                if(data.name) {
+                    await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'presets'), { name: data.name, pricePer100g: data.price });
+                    showToast(data.name + " を登録しました");
+                }
+            } catch(e) { showToast("登録に失敗しました"); }
+        }
+
+        async function callAI(text, system) {
+            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ contents:[{parts:[{text}]}], systemInstruction:{parts:[{text:system}]}, generationConfig:{responseMimeType: "application/json"} })
+            });
+            const j = await res.json(); return JSON.parse(j.candidates[0].content.parts[0].text);
+        }
+
+        // モーダル
+        const openM = m => { UI.modal.classList.remove('hidden'); m.classList.remove('hidden'); };
+        const closeM = () => { UI.modal.classList.add('hidden'); UI.conf.classList.add('hidden'); UI.eSale.classList.add('hidden'); UI.ePre.classList.add('hidden'); };
+
+        window.reqDelSale = id => { pendingAction = async () => await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'sales', id)); document.getElementById('confirm-message').innerText = "注文を削除しますか？"; openM(UI.conf); };
+        window.reqDelPreset = (id, n) => { pendingAction = async () => await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'presets', id)); document.getElementById('confirm-message').innerText = `豆「${n}」の設定を削除しますか？`; openM(UI.conf); };
+        document.getElementById('confirm-ok-btn').onclick = async () => { if(pendingAction) await pendingAction(); closeM(); showToast("削除しました"); };
+        document.getElementById('confirm-cancel-btn').onclick = closeM;
+
+        UI.clr.onclick = () => { if(sales.length===0) return; pendingAction = async () => { for(let s of sales) await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'sales', s.id)); }; document.getElementById('confirm-message').innerText = "全ての履歴を完全に消去しますか？"; openM(UI.conf); };
+
+        window.reqEditSale = id => {
+            const s = sales.find(x => x.id === id); if(!s) return;
+            editingId = id;
+            document.getElementById('edit-customer').value = s.customer;
+            document.getElementById('edit-bean-list').value = s.bean_list;
+            document.getElementById('edit-total-weight').value = s.total_weight;
+            document.getElementById('edit-total-price').value = s.total_price;
+            openM(UI.eSale);
+        };
+        document.getElementById('edit-sale-save-btn').onclick = async () => {
+            await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'sales', editingId), { customer: document.getElementById('edit-customer').value, bean_list: document.getElementById('edit-bean-list').value, total_weight: Number(document.getElementById('edit-total-weight').value), total_price: Number(document.getElementById('edit-total-price').value) });
+            closeM(); showToast("保存しました");
+        };
+        document.getElementById('edit-sale-cancel-btn').onclick = closeM;
+
+        window.reqEditPreset = id => {
+            const p = presets.find(x => x.id === id); if(!p) return;
+            editingId = id;
+            document.getElementById('edit-preset-name').value = p.name;
+            document.getElementById('edit-preset-price').value = p.pricePer100g;
+            openM(UI.ePre);
+        };
+        document.getElementById('edit-preset-save-btn').onclick = async () => {
+            await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'presets', editingId), { name: document.getElementById('edit-preset-name').value, pricePer100g: Number(document.getElementById('edit-preset-price').value) });
+            closeM(); showToast("保存しました");
+        };
+        document.getElementById('edit-preset-cancel-btn').onclick = closeM;
+
+        UI.addPre.onclick = async () => {
+            const n = document.getElementById('new-bean-name'), p = document.getElementById('new-bean-price');
+            if(!n.value || !p.value) return showToast("入力を確認してください");
+            await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'presets'), { name: n.value, pricePer100g: Number(p.value) });
+            n.value = ''; p.value = ''; showToast("登録しました");
+        };
+
+        UI.eCsv.onclick = () => {
+            if(sales.length === 0) return showToast("履歴なし");
+            let c = "\uFEFF日付,購入者,内容,合計重量,合計金額\n" + sales.map(s => `"${s.timestamp?new Date(s.timestamp.toMillis()).toLocaleString():''}",${s.customer},"${s.bean_list}",${s.total_weight},${s.total_price}`).join('\n');
+            const b = new Blob([c], {type:'text/csv'}); const u = URL.createObjectURL(b); const l = document.createElement('a');
+            l.href = u; l.download = `coffee_log_${new Date().toISOString().split('T')[0]}.csv`; l.click();
+        };
+
+        // ナビ切り替え
+        UI.navLog.onclick = () => switchV('log');
+        UI.navSet.onclick = () => switchV('settings');
+        function switchV(v) {
+            UI.viewLog.classList.toggle('hidden', v!=='log'); UI.viewSet.classList.toggle('hidden', v!=='settings');
+            UI.navLog.className = v==='log' ? "px-4 py-1.5 text-sm font-bold rounded-lg bg-orange-600 text-white" : "px-4 py-1.5 text-sm font-bold rounded-lg text-stone-300";
+            UI.navSet.className = v==='settings' ? "px-4 py-1.5 text-sm font-bold rounded-lg bg-orange-600 text-white" : "px-4 py-1.5 text-sm font-bold rounded-lg text-stone-300";
+        }
+        function showToast(m) { UI.toast.innerText = m; UI.toast.classList.remove('hidden'); setTimeout(()=>UI.toast.classList.add('hidden'), 3000); }
+    </script>
+</body>
+</html>
